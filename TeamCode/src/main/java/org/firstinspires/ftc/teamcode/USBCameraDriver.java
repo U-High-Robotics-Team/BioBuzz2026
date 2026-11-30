@@ -1,12 +1,15 @@
+
 package org.firstinspires.ftc.teamcode;
 
 import android.util.Size;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
+import com.qualcomm.robotcore.util.ElapsedTime;
 
 import org.firstinspires.ftc.robotcore.external.hardware.camera.WebcamName;
 import org.firstinspires.ftc.vision.VisionPortal;
 import org.firstinspires.ftc.vision.apriltag.AprilTagDetection;
+import org.firstinspires.ftc.vision.apriltag.AprilTagSingleDetection;
 import org.firstinspires.ftc.vision.apriltag.AprilTagPoseFtc;
 import org.firstinspires.ftc.vision.apriltag.AprilTagProcessor;
 
@@ -24,6 +27,11 @@ public class USBCameraDriver {
     private static final double IDEAL_ELEVATION = 15;
     private static final double IDEAL_YAW = 0;
 
+    private static final int bearingTolerance = 2;
+
+    private static final double kP = 0.2;
+    private static final double kD = 0.2;
+
     private static final double SCORE_THRESHOLD = 0.75;
 
     private AprilTagProcessor aprilTag;
@@ -34,22 +42,18 @@ public class USBCameraDriver {
     private List<AprilTagDetection> currentDetections =
             Collections.emptyList();
 
-    private int targetTagId = -1;
-    private String targetTagName = null;
+    private ElapsedTime timer = new ElapsedTime();
+
+    private double lastTime = 0;
+    private double lastBearingError = 0;
+    private boolean firstPDLoop = true;
 
     private boolean closed = false;
 
 
     public USBCameraDriver(HardwareMap hm, String cameraHardwareName) {
-        initAprilTag(hm, cameraHardwareName);
-    }
 
-
-    private void initAprilTag(HardwareMap hm, String cameraHardwareName) {
-
-        aprilTag = new AprilTagProcessor.Builder()
-                .setLensIntrinsics(545.584, 545.584, 350.588, 223.15)
-                .build();
+        aprilTag = new AprilTagProcessor.Builder().setLensIntrinsics(545.584, 545.584, 350.588, 223.15).build();
 
         VisionPortal.Builder builder = new VisionPortal.Builder();
 
@@ -60,8 +64,6 @@ public class USBCameraDriver {
         builder.addProcessor(aprilTag);
 
         visionPortal = builder.build();
-
-        visionPortal.setProcessorEnabled(aprilTag, true);
     }
 
 
@@ -74,6 +76,7 @@ public class USBCameraDriver {
         if (visionPortal.getCameraState() != VisionPortal.CameraState.STREAMING) {
             currentDetections = Collections.emptyList();
             targetDetection = null;
+            firstPDLoop = true;
             return;
         }
 
@@ -85,9 +88,11 @@ public class USBCameraDriver {
 
         targetDetection = null;
 
+        // Find the closest AprilTag
+
         for (AprilTagDetection detection : currentDetections) {
 
-            if (!matchesTarget(detection)) {
+            if (!(detection instanceof AprilTagSingleDetection)) {
                 continue;
             }
 
@@ -95,9 +100,7 @@ public class USBCameraDriver {
                 continue;
             }
 
-            if (targetDetection == null ||
-                    detection.ftcPose.range <
-                    targetDetection.ftcPose.range) {
+            if (targetDetection == null || detection.ftcPose.range < targetDetection.ftcPose.range) {
 
                 targetDetection = detection;
             }
@@ -105,41 +108,17 @@ public class USBCameraDriver {
     }
 
 
-    private boolean matchesTarget(AprilTagDetection detection) {
-
-        if (targetTagId != -1) {
-            return detection.id == targetTagId;
-        }
-
-        if (targetTagName != null) {
-            return detection.metadata != null &&
-                    targetTagName.equalsIgnoreCase(detection.metadata.name);
-        }
-
-        return true;
-    }
-
-
-    public void setTargetTagId(int id) {
-        targetTagId = id;
-        targetTagName = null;
-    }
-
-
-    public void setTargetTagName(String name) {
-        targetTagName = name;
-        targetTagId = -1;
-    }
-
-
-    public void clearTargetFilter() {
-        targetTagId = -1;
-        targetTagName = null;
-    }
-
-
     public boolean aprilTagDetected() {
         return targetDetection != null;
+    }
+
+    public int getDetectionCount() {
+        return currentDetections.size();
+    }
+
+
+    public List<AprilTagDetection> getDetections() {
+        return currentDetections;
     }
 
 
@@ -153,16 +132,21 @@ public class USBCameraDriver {
     }
 
 
-
-
     public int getTargetId() {
-        return targetDetection == null ? -1 : targetDetection.id;
+
+        if (targetDetection instanceof AprilTagSingleDetection) {
+
+            return ((AprilTagSingleDetection) targetDetection).id;
+        }
+
+        return -1;
     }
 
 
     public boolean isGreen() {
         return calculateShotScore() >= SCORE_THRESHOLD;
     }
+
 
     public double calculateShotScore() {
 
@@ -172,15 +156,7 @@ public class USBCameraDriver {
 
         AprilTagPoseFtc pose = targetDetection.ftcPose;
 
-        if (Math.abs(pose.yaw) > MAX_YAW_DEG) {
-            return 0;
-        }
-
-        if (Math.abs(pose.pitch) > MAX_PITCH_DEG) {
-            return 0;
-        }
-
-        if (Math.abs(pose.roll) > MAX_ROLL_DEG) {
+        if (Math.abs(pose.yaw) > MAX_YAW_DEG || Math.abs(pose.pitch) > MAX_PITCH_DEG || Math.abs(pose.roll) > MAX_ROLL_DEG) {
             return 0;
         }
 
@@ -201,19 +177,56 @@ public class USBCameraDriver {
         return Math.exp(-k * error * error);
     }
 
-    public double autoAimRotation() {
 
-        return 0;
+    public double getTurretPDValue() {
+
+        if (targetDetection == null || targetDetection.ftcPose == null) {
+            firstPDLoop = true;
+            return 0;
+        }
+
+        double bearingError = IDEAL_BEARING - targetDetection.ftcPose.bearing;
+
+        if (Math.abs(bearingError) < bearingTolerance) {
+            firstPDLoop = true;
+            return 0;
+        }
+
+        double propTerm = bearingError * kP;
+
+        double nowTime = timer.seconds();
+        double derivTerm = 0;
+
+        if (!firstPDLoop) {
+
+            double deltaTime = nowTime - lastTime;
+
+            if (deltaTime > 0) {
+                //so it doesnt divide by 0
+                derivTerm = ((lastBearingError - bearingError) / deltaTime) * kD;
+            }
+        }
+
+        double rotationValue = propTerm + derivTerm;
+
+        lastBearingError = bearingError;
+        lastTime = nowTime;
+        firstPDLoop = false;
+
+        return rotationValue;
     }
+
 
     public void close() {
 
         if (!closed && visionPortal != null) {
+
             visionPortal.close();
 
             closed = true;
             targetDetection = null;
             currentDetections = Collections.emptyList();
+            firstPDLoop = true;
         }
     }
 }
