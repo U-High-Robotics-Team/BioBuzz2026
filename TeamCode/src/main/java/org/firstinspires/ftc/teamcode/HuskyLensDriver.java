@@ -1,65 +1,46 @@
-package org.firstinspires.ftc.teamcode;
+
+package org.firstinspires.ftc.teamcode.OfficalCode;
 
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import org.firstinspires.ftc.robotcore.external.hardware.camera.controls.HuskyLens;
-
-private HuskyLens huskyLens;
-
-public static final int FRAME_WIDTH = 320;
-public static final int FRAME_HEIGHT = 240;
+import com.qualcomm.hardware.dfrobot.HuskyLens;
 
 
-public class HuskyLensDriver{
+public class HuskyLensDriver {
 
-    public HuskyLensDriver(HardwareMap hm, String cameraName){
+    private HuskyLens huskyLens;
+
+    public static final int FRAME_WIDTH = 320;
+    public static final int FRAME_HEIGHT = 240;
+    public static final int MIN_POLLEN_AREA = 625;
+    public static final int CENTER_X = FRAME_WIDTH / 2;
+    public static final int CENTER_Y = FRAME_HEIGHT / 2;
+    public static final int X_CENTER_TOLERENCE = 12;
+    public static final int Y_CENTER_TOLERENCE = 16;
+
+    
+    
+
+    public HuskyLensDriver(HardwareMap hm, String cameraName) {
         huskyLens = hm.get(HuskyLens.class, cameraName);
     }
 
-    // Knock basically pings the camera to check if it is responsive before starting recognition.
-    // Its gonna be auto initialized to Color reconition but we have the ability to change the type of 
-    // reconition if we want
-    public void startRecognition(){
-        if(huskyLens.knock()){
-            huskyLens.setAlgorithm(HuskyLens.Algorithm.COLOR_RECOGNITION);
-            huskyLens.startRecognition();
-        }
+    public void startRecognition() {
+        huskyLens.selectAlgorithm(HuskyLens.Algorithm.COLOR_RECOGNITION);
     }
-    public void stopRecognition(){
-        huskyLens.stopRecognition();
-    }
-    public HuskyLens getHuskyLens(){
+
+
+    public HuskyLens getHuskyLens() {
         return huskyLens;
     }
-    /*
-    
-Face Recognition	ALGORITHM_FACE_RECOGNITION
-Object Tracking	ALGORITHM_OBJECT_TRACKING
-Object Recognition	ALGORITHM_OBJECT_RECOGNITION
-Line Tracking	ALGORITHM_LINE_TRACKING
-Color Recognition	ALGORITHM_COLOR_RECOGNITION
-Tag (AprilTag) Recognition	ALGORITHM_TAG_RECOGNITION
-Object Classification	ALGORITHM_OBJECT_CLASSIFICATION
 
-    */
-    public void setAlgorithm(HuskyLens.Algorithm algorithm){
-        huskyLens.setAlgorithm(algorithm);
+    public void setAlgorithm(HuskyLens.Algorithm algorithm) {
+        huskyLens.selectAlgorithm(algorithm);
     }
 
-    /*
-        recaptures whats in the camera view and updates the blocks array with the new data.
-        
-    
-    */
-    public void update(){
-        huskyLens.update();
+    public void update() {
+        huskyLens.blocks();
     }
-    /*
-    Scans whats in the camera view and returns the largest detected block based on area. 
-    The block with the largest area will be the block that is closest to the camera
-    
-    
-    
-    */
+
     public HuskyLens.Block getLargestBlock() {
         HuskyLens.Block[] blocks = huskyLens.blocks();
         HuskyLens.Block largestBlock = null;
@@ -67,12 +48,54 @@ Object Classification	ALGORITHM_OBJECT_CLASSIFICATION
 
         for (HuskyLens.Block block : blocks) {
             int area = block.width * block.height;
+
             if (area > maxArea) {
                 maxArea = area;
                 largestBlock = block;
             }
         }
+
         return largestBlock;
     }
+    
+    public boolean isValidPollen(HuskyLens.Block block){
+        if(block == null) return false;
+        if(block.height == 0) return false;
+        
+        int area = block.width * block.height;
+        if (area < MIN_POLLEN_AREA) return false;
+        return true;
+    }
+    public int getID(HuskyLens.Block block){
+        return block.id;
+    }
+    public int getX(HuskyLens.Block block){
+        return block.x;
+    }
+    public int getY(HuskyLens.Block block){
+        return block.y;
+    }
+    public int getWidth(HuskyLens.Block block){
+        return block.width;
+    }
+    public int getHeight(HuskyLens.Block block){
+        return block.height;
+    }
+    
+    public int getHorizontalOffset(HuskyLens.Block block){
+        return block.x - CENTER_X;
+    }
+    public int getVerticalOffset(HuskyLens.Block block){
+        return block.y - CENTER_Y;
+    }
+    public boolean isCentered (HuskyLens.Block block){
+        
+    return Math.abs(getHorizontalOffset(block)) <= X_CENTER_TOLERENCE
+            && Math.abs(getVerticalOffset(block)) <= Y_CENTER_TOLERENCE;
+
+        
+    }
+    
+    
 
 }
