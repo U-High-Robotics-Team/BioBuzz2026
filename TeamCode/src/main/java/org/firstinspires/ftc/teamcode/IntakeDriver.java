@@ -5,7 +5,7 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 public class IntakeDriver {
 
     private static final int MAX_MOTOR_SPEED = 312;
-    private static final int MOTOR_SPEED = 120;
+    private static final int MOTOR_SPEED = 312;
 
     private MotorSpeedController intakeMotor;
 

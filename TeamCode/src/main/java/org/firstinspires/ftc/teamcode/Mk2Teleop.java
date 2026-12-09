@@ -18,19 +18,20 @@ import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 @SuppressWarnings("unused")
 @TeleOp(name = "FullManualOpmode", group = "Testing") // on the DS, opmodes are sorted by gorup, then name
-public class FullManualOpmode extends OpMode {
+public class Mk2Teleop extends OpMode {
 
     private ElapsedTime clock = new ElapsedTime();
     private MecanumDrive drive;
     private Localizer loc;
     private IntakeDriver intake;
-    private MotorPowerController flywheel;
     private TransferDriver transfer;
-    private ServoMotorController turret;
+    private TurretDriver turret;
+    private Pose2D target;
     private State currentState;
     private enum State {
         STOP,
         COLLECT,
+        SPIN_UP,
         SHOOT,
         REVERSE
     }
@@ -42,9 +43,8 @@ public class FullManualOpmode extends OpMode {
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
-        flywheel = new MotorPowerController(hardwareMap, "flywheel");
         transfer = new TransferDriver(hardwareMap, "transfer", "feed");
-        turret = new ServoMotorController(hardwareMap, "turret");
+        turret = new TurretDriver(hardwareMap, "turret", "flywheel");
         currentState = State.STOP;
         // Tell the driver that initialization is complete.
         telemetry.addData("Status", "Init OK");
@@ -86,12 +86,12 @@ public class FullManualOpmode extends OpMode {
             }
             drive.move(x,y,r);
             intake.stop();
-            transfer.off();
-            flywheel.setPower(0);
+            transfer.stop();
+            turret.stop();
 
         } else if (currentState == State.COLLECT){
 
-            if(gamepad2.a) {
+            if(gamepad1.a) {
                 currentState = State.SHOOT;
             }
             if(gamepad1.x) {
@@ -102,7 +102,8 @@ public class FullManualOpmode extends OpMode {
             }
             drive.move(x, y, r);
             intake.run();
-            transfer.collect();
+            transfer.run();
+            turret.aim(currentLoc, target);
 
         } else if (currentState == State.REVERSE) {
 
@@ -115,6 +116,15 @@ public class FullManualOpmode extends OpMode {
             drive.move(x,y,r);
             intake.reverse();
             transfer.reverse();
+            turret.stop();
+
+        } else if (currentState == State.SPIN_UP) {
+            // TODO add any other needed parameters to this gate
+            boolean turretReady = turret.startFlywheel();
+            boolean aimed = turret.aim(currentLoc, target);
+            if (turretReady && aimed){
+                currentState = State.SHOOT;
+            };
 
         } else if (currentState == State.SHOOT) {
 
@@ -126,8 +136,8 @@ public class FullManualOpmode extends OpMode {
             }
             drive.move(x,y,r);
             transfer.loadTurret();
-            flywheel.setPower(0.75);
-            
+            turret.startFlywheel();
+    
         }
         // STATE MACHINE END
     }
@@ -137,5 +147,8 @@ public class FullManualOpmode extends OpMode {
     @Override
     public void stop() {
         drive.stop();
+        intake.stop();
+        transfer.stop();
+        turret.stop();
     }
 }

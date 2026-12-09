@@ -1,17 +1,14 @@
 package org.firstinspires.ftc.teamcode;
 
-import com.qualcomm.robotcore.hardware.HardwareDevice;
 import com.qualcomm.robotcore.hardware.HardwareMap;
-import com.qualcomm.robotcore.hardware.DcMotorSimple;
 import com.qualcomm.robotcore.hardware.Servo;
-import com.qualcomm.robotcore.hardware.ServoController;
 
 public class ServoMotorController {
     
     // techicaly not its speed, it just is the added position that the servo attempts to reach
     private final double MAX_SPEED = 0.005;
-    private final double TURN_POS_MAX = 0.95;
-    private final double TURN_POS_MIN = 0.01;
+    private final double TURN_POS_MAX = 1;
+    private final double TURN_POS_MIN = 0;
     private Servo servo;
 
     public ServoMotorController(HardwareMap hm, String servoName) {
@@ -27,6 +24,14 @@ public class ServoMotorController {
         }
         checkDirection();
         servo.setPosition(servo.getPosition() + speed);
+    }
+
+    public void setPosition(double pos){
+        this.servo.setPosition(pos);
+    }
+
+     public double getPosition(){
+        return this.servo.getPosition();
     }
     
     public void goHome(){
