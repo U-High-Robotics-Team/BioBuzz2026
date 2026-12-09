@@ -1,10 +1,3 @@
-/*
-*   DO NOT MODIFY THIS FILE
-*   This file exists as a reference for the standard way of creating a state machine opmode
-*   Make a copy if you wish and modify that
-*   DO NOT MODIFY THIS FILE
-*/
-
 package org.firstinspires.ftc.teamcode;
 
 import com.qualcomm.robotcore.eventloop.opmode.OpMode;
@@ -39,14 +32,14 @@ public class Mk2Teleop extends OpMode {
     // Code to run ONCE when the driver hits INIT
     @Override
     public void init() {
-        // Initialize the hardware variables.
+        // Initialize the hardware variables
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
         transfer = new TransferDriver(hardwareMap, "transfer", "stopper");
         turret = new TurretDriver(hardwareMap, "turret", "flywheel");
         currentState = State.STOP;
-        // Tell the driver that initialization is complete.
+        // Tell the driver that initialization is complete
         telemetry.addData("Status", "Init OK");
     }
 
