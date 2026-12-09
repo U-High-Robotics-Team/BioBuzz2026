@@ -43,7 +43,7 @@ public class Mk2Teleop extends OpMode {
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
-        transfer = new TransferDriver(hardwareMap, "transfer", "feed");
+        transfer = new TransferDriver(hardwareMap, "transfer", "stopper");
         turret = new TurretDriver(hardwareMap, "turret", "flywheel");
         currentState = State.STOP;
         // Tell the driver that initialization is complete.
@@ -122,9 +122,11 @@ public class Mk2Teleop extends OpMode {
             // TODO add any other needed parameters to this gate
             boolean turretReady = turret.startFlywheel();
             boolean aimed = turret.aim(currentLoc, target);
-            if (turretReady && aimed){
+            boolean shootButton = gamepad1.right_trigger_pressed;
+
+            if (turretReady && aimed && shootButton){
                 currentState = State.SHOOT;
-            };
+            }
 
         } else if (currentState == State.SHOOT) {
 
@@ -136,7 +138,6 @@ public class Mk2Teleop extends OpMode {
             }
             drive.move(x,y,r);
             transfer.loadTurret();
-            turret.startFlywheel();
     
         }
         // STATE MACHINE END
