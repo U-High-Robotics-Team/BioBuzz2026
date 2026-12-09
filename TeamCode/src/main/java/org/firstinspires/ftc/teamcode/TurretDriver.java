@@ -5,6 +5,10 @@ import com.qualcomm.robotcore.hardware.HardwareMap;
 
 public class TurretDriver {
     
+    final double pos1Y = 500;
+    final double pos1X = 200;
+    final double pos2Y = 600;
+    final double pos2X = 300;
     private MotorSpeedController flywheelMotor;
     private ServoMotorController servoMotor;
     private double currentRPM;
@@ -24,6 +28,26 @@ public class TurretDriver {
     public void resetTurretPos(){
         servoMotor.goHome();
     }
+
+    public void autoAimTurret(double robotX, double robotY){
+        if(robotxX >= 1000){
+            double theda = Math.atan((pos1Y-robotY)/(pos1X-robotX))/10;
+            if(theda < 0){
+                theda += .628; // adds 2pi if our result is negative to get the direction we want
+            }else if(theda > .628){
+                theda = .628;
+            }
+            servoMotor.setPosTurret(theda);
+        }else if(robotX < 1000){
+            double twoda = Math.atan((pos2Y-robotY)/(pos2X-robotX))/10;
+            if(twoda < 0){
+                twoda += .628; // adds 2pi if our result is negative to get the direction we want
+            }else if(twoda > .628){
+                twoda = .628;
+            }
+            servoMotor.setPosTurret(twoda);
+        }
+    }    
 
     public void turnTo(double degrees){
         //TODO use servo position driver to clamp the turret to stay within 360 degrees

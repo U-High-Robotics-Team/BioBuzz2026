@@ -25,7 +25,7 @@ public class FullManualOpmode extends OpMode {
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake"); //TODO check name
-        transfer = new TransferDriver(hardwareMap, "transfer", "feed"); //TODO check name
+        transfer = new TransferDriver(hardwareMap, "transfer", "feed", "transferServo"); //TODO check name
         turret = new TurretDriver(hardwareMap, "flywheel","turretServo"); //TODO check name        
         
         telemetry.addData("Status", "Init OK");
@@ -56,30 +56,33 @@ public class FullManualOpmode extends OpMode {
         double y = -gamepad1.left_stick_x;  // gamepad 'left' (-x) is robot +y
         double r = -gamepad1.right_stick_x; // gamepad 'left' (-x) is positive rotation
         
+        turret.autoAimTurret(currX, currY);
         drive.move(x, y, r);
         if (gamepad1.a){
-            intake.run();
+          //  intake.run();
             transfer.collect();
         }
         if(gamepad2.a) {
-            transfer.reverseOnlyTransferMotor();
+          //  transfer.reverseOnlyTransferMotor();
         }
         if(gamepad1.dpad_down) {
             intake.reverse();
-            transfer.reverse();
+           // transfer.reverse();
         }
         if (gamepad2.b){
-            transfer.loadTurret();
+           // transfer.loadTurret();
             clock.reset();
         }
         if (gamepad2.x){
             turret.startFlywheel();
         }
          if (gamepad2.left_trigger > 0){
-            turret.turn(0.003);
+            transfer.setStopperPos(.9);
+            //turret.turn(0.003);
         }
         if (gamepad2.right_trigger > 0){
-            turret.turn(-0.003);
+            transfer.setStopperPos(.1);
+            //turret.turn(-0.003);
         }
         if (gamepad1.y || gamepad2.y) {
             intake.stop();

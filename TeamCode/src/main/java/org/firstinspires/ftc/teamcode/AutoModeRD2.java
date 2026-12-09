@@ -39,7 +39,7 @@ public class AutoModeRD2 extends OpMode {
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
-        transfer = new TransferDriver(hardwareMap, "transfer", "feed");
+        transfer = new TransferDriver(hardwareMap, "transfer", "feed", "transferServo");
         turret = new TurretDriver(hardwareMap, "flywheel", "turretServo");
         telemetry.addData("Status", "Init OK");
     }

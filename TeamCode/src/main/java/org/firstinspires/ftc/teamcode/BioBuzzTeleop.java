@@ -43,7 +43,7 @@ public class FullManualOpmode extends OpMode {
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
         flywheel = new MotorPowerController(hardwareMap, "flywheel");
-        transfer = new TransferDriver(hardwareMap, "transfer", "feed");
+        transfer = new TransferDriver(hardwareMap, "transfer", "feed", "transferServo");
         turret = new ServoMotorController(hardwareMap, "turret");
         currentState = State.STOP;
         // Tell the driver that initialization is complete.

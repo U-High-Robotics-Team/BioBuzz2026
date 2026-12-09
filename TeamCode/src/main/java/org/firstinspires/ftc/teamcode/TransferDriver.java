@@ -6,11 +6,13 @@ public class TransferDriver {
     
     private MotorSpeedController transferMotor;
     private MotorSpeedController feedMotor;
+    private ServoMotorController servo;
 
     // initilizes both the treansfer and feed motors in the MotorSpeedController class
-    public TransferDriver(HardwareMap hm, String transferMotorName, String feedMotorName){
+    public TransferDriver(HardwareMap hm, String transferMotorName, String feedMotorName, String servoName){
         this.transferMotor = new MotorSpeedController(hm, transferMotorName, 312);
         this.feedMotor = new MotorSpeedController(hm, feedMotorName, 312);
+        this.servo = new ServoMotorController(hm, servoName);
         this.feedMotor.setDirection(-1);
     }
 
@@ -46,6 +48,14 @@ public class TransferDriver {
     //TODO finish method using camera vision (likely Husky lenses)
     public int getNumberOfBalls(){
         return -1;
+    }
+
+    public void setStopperPos(double pos){
+        servo.setPos(pos);
+    }
+
+    public void resetStopperPos(){
+        servo.goHome();
     }
 
     // tells driver if balls are in tranfser system

@@ -28,9 +28,18 @@ public class ServoMotorController {
         checkDirection();
         servo.setPosition(servo.getPosition() + speed);
     }
-    
+
     public void goHome(){
         servo.setPosition(0.5);
+    }
+
+    public void setPos(double pos){
+        servo.setPosition(pos);
+    }
+
+    public void setPosTurret(double pos){
+        servo.scaleRange(0, .63);
+        servo.setPosition(pos);
     }
 
     private void checkDirection(){
