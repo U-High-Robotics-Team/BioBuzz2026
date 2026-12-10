@@ -10,7 +10,7 @@ import com.qualcomm.robotcore.util.ElapsedTime;
 import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
 
 @SuppressWarnings("unused")
-@TeleOp(name = "FullManualOpmode", group = "Testing") // on the DS, opmodes are sorted by gorup, then name
+@TeleOp(name = "Mk2Teleop", group = "Testing") // on the DS, opmodes are sorted by gorup, then name
 public class Mk2Teleop extends OpMode {
 
     private ElapsedTime clock = new ElapsedTime();
@@ -32,14 +32,15 @@ public class Mk2Teleop extends OpMode {
     // Code to run ONCE when the driver hits INIT
     @Override
     public void init() {
-        // Initialize the hardware variables
+        // Initialize the hardware variables.
+        target = new Pose2D(DistanceUnit.MM,300,330,AngleUnit.RADIANS,0);
         loc = new Localizer(hardwareMap, "gbpoc");
         drive = new MecanumDrive(hardwareMap, loc);
         intake = new IntakeDriver(hardwareMap, "intake");
         transfer = new TransferDriver(hardwareMap, "transfer", "stopper");
         turret = new TurretDriver(hardwareMap, "turret", "flywheel");
         currentState = State.STOP;
-        // Tell the driver that initialization is complete
+        // Tell the driver that initialization is complete.
         telemetry.addData("Status", "Init OK");
     }
 
@@ -67,71 +68,77 @@ public class Mk2Teleop extends OpMode {
         int theta = (int)currentLoc.getHeading(AngleUnit.DEGREES);
         String position = String.format("x=%6d  y=%6d  r=%6d", currX, currY, theta);
         telemetry.addData("Position",position);
+        telemetry.addData("Angle to Target",turret.calc(currentLoc, target));
+
         double x = -gamepad1.left_stick_y;   // gamepad 'up' (-y) is robot +X
         double y = -gamepad1.left_stick_x;  // gamepad 'left' (-x) is robot +y
         double r = -gamepad1.right_stick_x; // gamepad 'left' (-x) is positive rotation
 
         // STATE MACHINE START
         if (currentState == State.STOP){
-
-            if(gamepad1.a) {
-                currentState = State.COLLECT;
-            }
             drive.move(x,y,r);
             intake.stop();
             transfer.stop();
             turret.stop();
+            turret.calc(currentLoc, target);
+            
+            if(gamepad1.a) {
+                currentState = State.COLLECT;
+            } else if(gamepad1.x) {
+                currentState = State.SPIN_UP;
+            }
 
         } else if (currentState == State.COLLECT){
-
-            if(gamepad1.a) {
-                currentState = State.SHOOT;
-            }
-            if(gamepad1.x) {
-                currentState = State.STOP;
-            }
-            if(gamepad1.b) {
-                currentState = State.REVERSE;
-            }
             drive.move(x, y, r);
             intake.run();
             transfer.run();
             turret.aim(currentLoc, target);
+            if(gamepad1.y) {
+                currentState = State.STOP;
+            } else if(gamepad1.x) {
+                currentState = State.SPIN_UP;
+            } else if(gamepad1.b) {
+                currentState = State.REVERSE;
+            }
 
         } else if (currentState == State.REVERSE) {
-
-            if(gamepad1.x) {
-                currentState = State.STOP;
-            }
-            if(gamepad1.a) {
-                currentState = State.COLLECT;
-            }
+            
             drive.move(x,y,r);
             intake.reverse();
             transfer.reverse();
-            turret.stop();
+            turret.aim(currentLoc, target);
+            if(!gamepad1.b) {
+                currentState = State.COLLECT;
+            }
 
         } else if (currentState == State.SPIN_UP) {
+            drive.move(x, y, r);
+            intake.run();
+            transfer.run();
             // TODO add any other needed parameters to this gate
             boolean turretReady = turret.startFlywheel();
             boolean aimed = turret.aim(currentLoc, target);
             boolean shootButton = gamepad1.right_trigger_pressed;
+            boolean manualShootOverride = gamepad1.left_trigger_pressed;
 
-            if (turretReady && aimed && shootButton){
+            if (gamepad1.y) {
+                currentState = State.STOP;
+            } else if (turretReady && aimed && shootButton){
                 currentState = State.SHOOT;
+            } else if (manualShootOverride){
+                currentState = State.SHOOT;
+            } else if(gamepad1.a) {
+                currentState = State.COLLECT;
             }
 
         } else if (currentState == State.SHOOT) {
-
-            if(gamepad1.x) {
-                currentState = State.STOP;
-            }
-            if(gamepad1.a) {
-                currentState = State.COLLECT;
-            }
             drive.move(x,y,r);
+            intake.run();
+            transfer.run();
             transfer.loadTurret();
-    
+            if(!gamepad1.right_trigger_pressed && !gamepad1.left_trigger_pressed) {
+                currentState = State.SPIN_UP;
+            }
         }
         // STATE MACHINE END
     }
