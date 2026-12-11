@@ -1,56 +1,71 @@
 package org.firstinspires.ftc.teamcode;
 
+import org.firstinspires.ftc.robotcore.external.navigation.Pose2D;
+import org.firstinspires.ftc.robotcore.external.navigation.AngleUnit;
+import org.firstinspires.ftc.robotcore.external.navigation.DistanceUnit;
 import com.qualcomm.robotcore.hardware.HardwareMap;
 
 
 public class TurretDriver {
     
-    final double pos1Y = 500;
-    final double pos1X = 200;
-    final double pos2Y = 600;
-    final double pos2X = 300;
     private MotorSpeedController flywheelMotor;
     private ServoMotorController servoMotor;
     private double currentRPM;
     final double FLYWHEEL_RPM = 3750; // TODO figure out correct RPM value
-    final double FLYWHEEL_TOLERENCE = 0.05;
+    final double FLYWHEEL_TOLERENCE = 0.05;  // percent
+    final double AIM_TOLERANCE = 0.01;  // radians
+    final double SERVO_SCALE = -0.103;  // empirically derived
+    double servoCenter = 0.5;
 
-    public TurretDriver(HardwareMap hm, String flywheelMotorName, String servoName) {
+    public TurretDriver(HardwareMap hm, String servoName, String flywheelMotorName) {
         this.flywheelMotor = new MotorSpeedController(hm, flywheelMotorName, 6000);
         this.servoMotor = new ServoMotorController(hm, servoName);
-        this.flywheelMotor.setDirection(1);
-        //this.servoMotor.runServoTurret(true); // takes a double from 0.0 to 1.0, our servos max turn is 1800 degrees,
-                                   // so every 0.2 is 360 degrees
-
-                                   // 205 - 70 gear ratio (2.9286)
+        this.flywheelMotor.setDirection(-1);
     }
     
     public void resetTurretPos(){
         servoMotor.goHome();
     }
 
-    public void autoAimTurret(double robotX, double robotY){
-        if(robotxX >= 1000){
-            double theda = Math.atan((pos1Y-robotY)/(pos1X-robotX))/10;
-            if(theda < 0){
-                theda += .628; // adds 2pi if our result is negative to get the direction we want
-            }else if(theda > .628){
-                theda = .628;
-            }
-            servoMotor.setPosTurret(theda);
-        }else if(robotX < 1000){
-            double twoda = Math.atan((pos2Y-robotY)/(pos2X-robotX))/10;
-            if(twoda < 0){
-                twoda += .628; // adds 2pi if our result is negative to get the direction we want
-            }else if(twoda > .628){
-                twoda = .628;
-            }
-            servoMotor.setPosTurret(twoda);
-        }
-    }    
+    public double calc(Pose2D currentPos, Pose2D target){
+       // find angle from robot center to target in field coordinate system
+        double deltaX = target.getX(DistanceUnit.MM) - currentPos.getX(DistanceUnit.MM);
+        double deltaY = target.getY(DistanceUnit.MM) - currentPos.getY(DistanceUnit.MM);
+        double aimAngle = Math.atan2(deltaY,deltaX);
+        
+        // adjust that angle by current robot heading
+        double desiredPos = aimAngle - currentPos.getHeading(AngleUnit.RADIANS);
+        double servoValue = SERVO_SCALE * desiredPos + servoCenter;
+        
+        return desiredPos * 57.3;
+    }
+    
+    private double covertToLimit(double initalPos){
+        return ((initalPos/(2*Math.PI)) + 0.5)*(70.0/205.0); // maybe divide, also may be 205/70
+    }
+
+    public boolean aim(Pose2D currentPos, Pose2D target){
+        // find angle from robot center to target in field coordinate system
+        double deltaX = target.getX(DistanceUnit.MM) - currentPos.getX(DistanceUnit.MM);
+        double deltaY = target.getY(DistanceUnit.MM) - currentPos.getY(DistanceUnit.MM);
+        double aimAngle = Math.atan2(deltaY,deltaX);
+        
+        // adjust that angle by current robot heading
+        double desiredPos = aimAngle - currentPos.getHeading(AngleUnit.RADIANS);
+        double servoValue = SERVO_SCALE * desiredPos + servoCenter;
+        
+        servoMotor.setPosition(servoValue);
+        
+        boolean aimed = Math.abs(servoMotor.getPosition() - desiredPos) < AIM_TOLERANCE;
+        return aimed;
+    }
+    
+    public void servoTrim(double val){
+        servoCenter += val;
+    }
 
     public void turnTo(double degrees){
-        //TODO use servo position driver to clamp the turret to stay within 360 degrees
+        //TODO finish turnTo method
         if (degrees > 360){
             degrees = 360;
         }
@@ -59,7 +74,7 @@ public class TurretDriver {
         }
 
     }
-
+    
     public void turn(double speed) {
         servoMotor.turn(-speed);
     }
@@ -80,6 +95,7 @@ public class TurretDriver {
     }
     
     public void stop(){
+        
         flywheelMotor.coast();
     }
 }
